@@ -30,3 +30,5 @@
 .shell-photo-controls { display: grid; gap: 8px; }
 .shell-photo-controls > div { display: flex; gap: 8px; flex-wrap: wrap; }
 .student-card > p { margin: 12px 0; }
+.shell-favorite-group { margin-bottom: 24px; }
+.shell-favorite-group > h3 { margin: 0 0 12px; }

@@ -118,11 +118,16 @@ export function createAccountService(projects) {
     return profile;
   }
 
+  function entryAccess(account, project, entry) {
+    if (entry && account.profile.role === 'manager') return { role: 'evaluator' };
+    return projects.authorizeKey(project, entry?.key);
+  }
+
   function projectAccess(project, token) {
     const account = sessionAccount(token);
     if (!account) return null;
     const entry = account.entries.get(project.id);
-    return projects.authorizeKey(project, entry?.key);
+    return entryAccess(account, project, entry);
   }
 
   function entryView(project, access, { category, favorite, folderId, favoriteMemberIds }) {
@@ -134,13 +139,15 @@ export function createAccountService(projects) {
     const project = projects.getProject(id);
     const existing = account.entries.get(id);
     if (!register && !existing) throw new RequestError(404, '등록된 프로젝트를 찾을 수 없습니다.');
-    const key = register ? credentialKey(input.projectToken) : existing.key;
-    const access = projects.authorizeKey(project, key);
-    if ((access.role === 'evaluator') !== (account.profile.role === 'manager')) {
-      throw new RequestError(403, '프로젝트 접근 권한과 계정 유형이 일치하지 않습니다.');
-    }
     const entry = { category: 'team', favorite: false, folderId: null, favoriteMemberIds: new Set(),
-      ...existing, ...projectSettings(account, input), key };
+      ...existing, ...projectSettings(account, input) };
+    if (register) {
+      if (account.profile.role === 'manager' && input.projectToken !== undefined) {
+        throw new RequestError(403, '기업·교수 계정은 프로젝트 코드로 등록해 주세요.');
+      }
+      if (account.profile.role === 'student') entry.key = credentialKey(input.projectToken);
+    }
+    const access = entryAccess(account, project, entry);
     account.entries.set(id, entry);
     return entryView(project, access, entry);
   }
@@ -150,8 +157,7 @@ export function createAccountService(projects) {
     const entry = account.entries.get(projectId);
     if (!entry) throw new RequestError(404, '등록된 프로젝트를 찾을 수 없습니다.');
     const project = projects.getProject(projectId);
-    const access = projects.authorizeKey(project, entry.key);
-    if (access.role !== 'evaluator') throw new RequestError(403, '프로젝트 평가 권한이 필요합니다.');
+    const access = entryAccess(account, project, entry);
     if (!project.members.has(memberId)) throw new RequestError(404, '프로젝트 팀원을 찾을 수 없습니다.');
     if (typeof favorite !== 'boolean') throw new RequestError(400, '즐겨찾기 값을 확인해 주세요.');
     if (favorite) entry.favoriteMemberIds.add(memberId);
@@ -163,12 +169,7 @@ export function createAccountService(projects) {
     const visible = [];
     for (const [id, entry] of account.entries) {
       const project = projects.getProject(id);
-      try {
-        visible.push(entryView(project, projects.authorizeKey(project, entry.key), entry));
-      } catch (error) {
-        if (!(error instanceof RequestError) || error.status !== 401) throw error;
-        account.entries.delete(id);
-      }
+      visible.push(entryView(project, entryAccess(account, project, entry), entry));
     }
     return { projects: visible, folders: [...account.folders.values()] };
   }

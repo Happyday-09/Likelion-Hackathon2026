@@ -7,6 +7,8 @@
   },
   "scripts": {
     "postinstall": "npm --prefix src/backend install && npm --prefix src/frontend install --include=dev",
-    "start": "node src/frontend/scripts/start-local.mjs"
+    "start": "node src/frontend/scripts/start-local.mjs",
+    "build": "npm --prefix src/frontend run build",
+    "serve": "node --env-file-if-exists=src/backend/.env src/backend/index.js --serve"
   }
 }

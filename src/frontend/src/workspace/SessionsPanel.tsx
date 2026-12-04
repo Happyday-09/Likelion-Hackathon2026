@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { api, downloadDocx } from "../api";
+import { api } from "../api";
 import ConversationTools from "./ConversationTools";
 import EntryReview from "./EntryReview";
 import SessionImport from "./SessionImport";
@@ -55,9 +55,7 @@ function SessionDetail({ base, token, id, back, onChange }: EndpointProps & { id
     <button className="back-link" onClick={back}>← 내 대화 목록</button>
     {!s ? <LoadState {...session} /> : <>
       <section className="ws-panel ws-stack">
-        <ConversationTools base={path} token={token} context="session" download={
-          <button className="btn btn-secondary" disabled={action.busy} onClick={() => void action.run(() => downloadDocx(path + "/report.docx", token, "대화-리포트.docx"))}>세션 Word 다운로드</button>
-        }>
+        <ConversationTools base={path} token={token} context="session">
           <div className="ws-session-summary"><span className="badge">{toolNames[s.tool]}</span><h2>대화 검토</h2><p className="ws-muted">{dateLabel(s.createdAt)} · 질문·답변 {s.entries.length}쌍</p>
             <button className="btn btn-secondary" disabled={action.busy} onClick={() => void action.run(async () => {
           setAnalysisNote("");

@@ -145,12 +145,10 @@ async function seed(verbose) {
       const { code } = await api(projectPath + '/invites', { method: 'POST', token: lead.token, body: {} });
       return api(projectPath + '/join', { method: 'POST', body: { code, displayName: accounts.member.name } });
     });
-  const evaluation = await ensureProject(review, 'team-evaluator', review.projects.find((e) => e.project.id === projectId),
-    { category: 'team', favorite: true, folderId: await ensureFolder(review, '캠퍼스 해커톤 심사') }, async () => {
-      const { code } = await api(projectPath + '/evaluator-codes', { method: 'POST', token: lead.token,
-        body: { expiresInSeconds: 30 * 24 * 60 * 60 } });
-      return api(projectPath + '/evaluator-access', { method: 'POST', body: { code } });
-    });
+  const { entry: evaluation } = await api('/accounts/projects/' + projectId, {
+    method: 'PUT', token: review.token,
+    body: { category: 'team', favorite: true, folderId: await ensureFolder(review, '캠퍼스 해커톤 심사') },
+  });
   if (!evaluation.favoriteMemberIds.includes(teammate.memberId)) {
     await api('/accounts/projects/' + projectId + '/members/' + teammate.memberId + '/favorite',
       { method: 'PUT', token: review.token, body: { favorite: true } });

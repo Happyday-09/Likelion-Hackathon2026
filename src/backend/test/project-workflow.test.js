@@ -3,7 +3,23 @@ import { once } from 'node:events';
 import { test } from 'node:test';
 import { createApp } from '../app.js';
 
-test('팀원이 고른 확정 사례만 평가자가 읽고, 코드 회수 이후 접근할 수 없다', async (t) => {
+async function registerManager(request, origin, projectId) {
+  const accounts = new URL('/api/accounts/', origin);
+  const signup = await request(new URL('signup', accounts), {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name: '평가자', role: 'manager', email: 'review@example.test', password: 'test-password' }),
+  });
+  assert.equal(signup.status, 201);
+  const { token } = await signup.json();
+  const registered = await request(new URL('projects/' + projectId, accounts), {
+    method: 'PUT', headers: { Authorization: 'Bearer ' + token },
+  });
+  assert.equal(registered.status, 200);
+  assert.equal((await registered.json()).entry.role, 'evaluator');
+  return token;
+}
+
+test('프로젝트 코드를 등록한 평가자는 팀원이 발행한 사례만 보고 발행 취소 즉시 열람이 종료된다', async (t) => {
   const request = globalThis.fetch;
   const privateSlug = 'team/private-capstone';
   const repositoryUrl = `https://github.com/${privateSlug}`;
@@ -88,7 +104,7 @@ test('팀원이 고른 확정 사례만 평가자가 읽고, 코드 회수 이�
   const memberDetails = { code: invite.code, displayName: '팀원', githubLogin: 'teammate' };
   const teammate = await call(`${p}/join`, 201, { method: 'POST', body: memberDetails });
   await call(`${p}/join`, 401, { method: 'POST', body: memberDetails });
-  await call(`${p}/evaluator-codes`, 403, { method: 'POST', token: teammate.token, body: {} });
+  await call(`${p}/invites`, 403, { method: 'POST', token: teammate.token, body: {} });
 
   await call(`/api/github?repo=${privateSlug}`, 404);
   const attach = (status, body) => call(`${p}/repository`, status, { method: 'PUT', token: owner.token, body });
@@ -133,10 +149,7 @@ test('팀원이 고른 확정 사례만 평가자가 읽고, 코드 회수 이�
   const practice = await call(`${s}/interview`, 200, { method: 'POST', token: teammate.token, body: { message: '면접을 시작해 주세요.' } });
   assert.match(practice.reply, /재현 조건/);
 
-  const grant = await call(`${p}/evaluator-codes`, 201, { method: 'POST', token: owner.token, body: {} });
-  const evaluator = await call(`${p}/evaluator-access`, 200, { method: 'POST', body: { code: grant.code } });
-  assert.notEqual(evaluator.token, grant.code);
-  const token = evaluator.token;
+  const token = await registerManager(request, origin, owner.project.id);
   await call(`${p}/repository`, 403, { token });
   await call(`${p}/sessions`, 403, { token });
   await call(`${s}/answers/${first.id}`, 403, { method: 'PATCH', token, body: {} });
@@ -163,9 +176,8 @@ test('팀원이 고른 확정 사례만 평가자가 읽고, 코드 회수 이�
   assert.equal(Buffer.from(await document.arrayBuffer()).subarray(0, 2).toString(), 'PK');
   assert.match((await call(`${p}/agent`, 200, { method: 'POST', token, body: { message: '평가 질문을 알려줘' } })).reply, /재현/);
 
-  await call(`${p}/evaluator-codes/${grant.id}`, 204, { method: 'DELETE', token: owner.token });
-  await call(`${p}/report`, 401, { token });
-  await call(`${p}/evaluator-access`, 401, { method: 'POST', body: { code: grant.code } });
+  await call(`${s}/publication`, 204, { method: 'DELETE', token: teammate.token });
+  assert.equal((await call(`${p}/report`, 200, { token })).reviewed, 0);
 });
 
 test('ChatGPT 붙여넣기를 팀 프로젝트에 등록하고 확정 판단을 평가자 리포트와 Word로 전달한다', async (t) => {
@@ -218,14 +230,13 @@ test('ChatGPT 붙여넣기를 팀 프로젝트에 등록하고 확정 판단을 
   assert.equal(individual.decisions.수정, 1);
   await call(`${sessionPath}/publication`, { method: 'PUT', token, body: {} });
 
-  const { code } = await call(`${path}/evaluator-codes`, { method: 'POST', token, body: {} }, 201);
-  const evaluator = await call(`${path}/evaluator-access`, { method: 'POST', body: { code } });
-  const report = await call(`${path}/report`, { token: evaluator.token });
+  const managerToken = await registerManager(fetch, origin, project.id);
+  const report = await call(`${path}/report`, { token: managerToken });
   assert.equal(report.cases[0].tool, 'chatgpt');
   assert.equal(report.reviewed, 1);
   assert.equal(report.cases[0].review.reason, '확정한 재현 조건을 함께 반영함');
   assert.doesNotMatch(JSON.stringify(report), /PRIVATE_PROMPT|PRIVATE_ANSWER/);
-  const word = await call(`${path}/report.docx`, { token: evaluator.token });
+  const word = await call(`${path}/report.docx`, { token: managerToken });
   assert.match(word.headers.get('content-type'), /wordprocessingml\.document/);
   assert.equal(Buffer.from(await word.arrayBuffer()).subarray(0, 2).toString(), 'PK');
 });
@@ -264,11 +275,8 @@ test('공개 저장소는 서버 인증으로 연결하고, 잘못된 서버 인
     if (response.ok) {
       assert.equal(result.project.repository.fullName, 'team/website');
       const projectUrl = url + '/' + project.id;
-      const issue = await request(projectUrl + '/evaluator-codes', { method: 'POST', headers: { Authorization: 'Bearer ' + token } });
-      const { code } = await issue.json();
-      const exchange = await request(projectUrl + '/evaluator-access', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code }) });
-      const evaluator = await exchange.json();
-      const snapshot = await request(projectUrl + '/repository', { headers: { Authorization: 'Bearer ' + evaluator.token } });
+      const managerToken = await registerManager(request, url, project.id);
+      const snapshot = await request(projectUrl + '/repository', { headers: { Authorization: 'Bearer ' + managerToken } });
       assert.equal(snapshot.status, 200);
       assert.equal((await snapshot.json()).repository.project.fullName, 'team/website');
     }

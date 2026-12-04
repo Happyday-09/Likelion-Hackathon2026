@@ -1,7 +1,7 @@
 import { useState } from "react";
 import ConversationTools from "./ConversationTools";
-import { downloadDocx } from "../api";
-import { Access, activityNames, categories, criteriaNames, dateLabel, decisions, EndpointProps, External, Feedback, LoadState, measure, Report, ReportCase, TimelineEvent, toolNames, useAction, useResource } from "./shared";
+import ActivityCalendar from "./ActivityCalendar";
+import { Access, activityNames, categories, criteriaNames, dateLabel, decisions, EndpointProps, External, LoadState, measure, Report, ReportCase, TimelineEvent, toolNames, useResource } from "./shared";
 
 function CaseDetails({ item, events }: { item: ReportCase; events: TimelineEvent[] }) {
   const { review, metrics, link } = item;
@@ -25,21 +25,17 @@ export default function ReportPanel({ base, token, access, revision, initialMemb
   const suffix = memberId ? "?memberId=" + encodeURIComponent(memberId) : "";
   const report = useResource<Report>(base + "/report" + suffix, token, revision);
   const events = useResource<{ timeline: TimelineEvent[] }>(base + "/timeline" + suffix, token, revision);
-  const action = useAction();
   const r = report.data;
   const rows = events.data?.timeline ?? [];
   const memberName = (id: string) => access.project.members.find((m) => m.id === id)?.displayName || "팀원";
   const personal = memberId && r?.members[0];
   const activityRows = rows.filter((e) => !type || e.type === type);
-  return <div className="ws-stack">
-    <ConversationTools base={base} token={token} context={access.role === "evaluator" ? "evaluation" : "report"} download={
-      <button type="button" className="btn btn-secondary" disabled={!r || action.busy} onClick={() => void action.run(() => downloadDocx(base + "/report.docx" + suffix, token, access.project.name + "-" + (memberId ? memberName(memberId) : "팀") + "-리포트.docx"))}>Word 다운로드</button>
-    }>
-      <label className="ws-select-label">리포트 범위<span className="ws-select-wrap"><select value={memberId} onChange={(e) => setMemberId(e.target.value)}>
+  const reportScope = <label className="ws-select-label">리포트 범위<span className="ws-select-wrap"><select value={memberId} onChange={(e) => setMemberId(e.target.value)}>
         <option value="">팀 전체</option>{access.project.members.map((m) => <option key={m.id} value={m.id}>{m.displayName}{m.id === access.member?.id ? " (나)" : ""}</option>)}
-      </select></span></label>
-    </ConversationTools>
-    <Feedback {...action} />
+      </select></span></label>;
+  return <div className="ws-stack">
+    {access.role === "evaluator" ? <div className="ws-tools ws-report-tools">{reportScope}</div> :
+      <ConversationTools base={base} token={token} context="report">{reportScope}</ConversationTools>}
     {!r ? <LoadState {...report} /> : <>
       <div className="stat-grid">
         <Stat name="확정한 AI 판단" value={measure(r.reviewed, "건")} note={`검토 대기 ${r.pending}건`} />
@@ -71,10 +67,7 @@ export default function ReportPanel({ base, token, access, revision, initialMemb
       </section>
     </>}
     <section className="ws-panel"><div className="ws-tools"><h2>활동 타임라인</h2><label>활동 종류<select value={type} onChange={(e) => setType(e.target.value)}><option value="">모든 활동</option>{Object.entries(activityNames).map(([v, n]) => <option value={v} key={v}>{n}</option>)}</select></label></div>
-      {!events.data ? <LoadState {...events} /> : activityRows.length ? <ol className="ws-timeline">{activityRows.map((e) => <li key={e.id}>
-        <span className="badge">{activityNames[e.type]}</span><div><strong>{e.url ? <External url={e.url}>{e.title}</External> : e.title}</strong><small>{e.author || "작성자 미상"} · {dateLabel(e.at)}</small>
-          {e.type === "ai" && e.related && <small>연결 활동 · {activityNames[e.related.type]} {e.related.id}</small>}</div>
-      </li>)}</ol> : <p className="ws-muted">표시할 활동이 없습니다.</p>}
+      {!events.data ? <LoadState {...events} /> : <ActivityCalendar key={memberId + ":" + type} events={activityRows} />}
     </section>
   </div>;
 }

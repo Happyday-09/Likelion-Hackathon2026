@@ -43,7 +43,7 @@ test('계정 가입, 프로필 원자적 수정, 로그인 및 세션별 로그�
   assert.deepEqual((await call('GET', '/accounts/me', 200, signedIn.token)).account, profile);
 });
 
-test('계정별 프로젝트 권한, 분류 및 평가 코드 회수', async (t) => {
+test('계정별 프로젝트 코드 등록, 열람 범위, 분류 및 즐겨찾기', async (t) => {
   const call = await client(t);
   const signup = async (details) => (await call('POST', '/accounts/signup', 201, null, details)).token;
   const owner = await signup(student);
@@ -77,20 +77,21 @@ test('계정별 프로젝트 권한, 분류 및 평가 코드 회수', async (t)
   const workspace = await call('GET', '/accounts/workspace', 200, owner);
   assert.deepEqual(workspace, { projects: [{ ...entry, folderId: null, favorite: true }], folders: [] });
 
-  const issued = await call('POST', path + '/evaluator-codes', 201, owner, {});
-  assert.deepEqual(await call('GET', path + '/evaluator-codes', 200, owner), {
-    codes: [{ id: issued.id, expiresAt: issued.expiresAt }],
-  });
-  const grant = await call('POST', path + '/evaluator-access', 200, null, { code: issued.code });
-  await call('PUT', entryPath, 403, stranger, { projectToken: grant.token });
-  await call('PUT', entryPath, 200, evaluator, { projectToken: grant.token });
+  await call('GET', path + '/report', 401, evaluator);
+  await call('PUT', entryPath, 401, null, {});
+  await call('PUT', entryPath, 401, stranger, { role: 'evaluator' });
+  await call('PUT', '/accounts/projects/missing', 404, evaluator, {});
+  await call('POST', path + '/join', 401, null, { code: id, displayName: '팀원' });
+  const registered = await call('PUT', entryPath, 200, evaluator, { role: 'owner' });
+  assert.equal(registered.entry.role, 'evaluator');
+  assert.equal(registered.entry.memberId, null);
   const memberFavorite = entryPath + '/members/' + project.member.id + '/favorite';
   await call('PUT', memberFavorite, 403, owner, { favorite: true });
   await call('PUT', entryPath + '/members/unknown/favorite', 404, evaluator, { favorite: true });
   await call('PUT', memberFavorite, 400, evaluator, { favorite: 'yes' });
   const otherManager = await signup({ ...manager, email: 'second-reviewer@example.test' });
   await call('PUT', memberFavorite, 404, otherManager, { favorite: true });
-  await call('PUT', entryPath, 200, otherManager, { projectToken: grant.token });
+  await call('PUT', entryPath, 200, otherManager, {});
   for (const favorite of [true, true, false, true]) {
     const saved = await call('PUT', memberFavorite, 200, evaluator, { favorite });
     assert.deepEqual(saved.entry.favoriteMemberIds, favorite ? [project.member.id] : []);
@@ -99,13 +100,15 @@ test('계정별 프로젝트 권한, 분류 및 평가 코드 회수', async (t)
   assert.deepEqual((await call('GET', '/accounts/workspace', 200, evaluator)).projects[0].favoriteMemberIds, [project.member.id]);
   assert.deepEqual((await call('GET', '/accounts/workspace', 200, otherManager)).projects[0].favoriteMemberIds, []);
   await call('GET', path + '/report', 200, evaluator);
-  await call('GET', path + '/evaluator-codes', 403, evaluator);
+  await call('POST', path + '/invites', 403, evaluator, {});
   await call('GET', path + '/sessions', 403, evaluator);
-  await call('DELETE', path + '/evaluator-codes/' + issued.id, 204, owner);
-  await call('PUT', memberFavorite, 401, evaluator, { favorite: false });
-  assert.deepEqual(await call('GET', path + '/evaluator-codes', 200, owner), { codes: [] });
+  const repeat = await call('PUT', entryPath, 200, evaluator, {});
+  assert.deepEqual(repeat.entry.favoriteMemberIds, [project.member.id]);
+  await call('POST', '/accounts/logout', 204, evaluator);
   await call('GET', path + '/report', 401, evaluator);
-  assert.deepEqual(await call('GET', '/accounts/workspace', 200, evaluator), { projects: [], folders: [] });
+  const reviewLogin = await call('POST', '/accounts/login', 200, null, manager);
+  assert.deepEqual((await call('GET', '/accounts/workspace', 200, reviewLogin.token)).projects, [repeat.entry]);
+  await call('GET', path + '/report', 200, reviewLogin.token);
   await call('POST', '/accounts/logout', 204, owner);
   await call('GET', path, 401, owner);
   const login = await call('POST', '/accounts/login', 200, null, student);

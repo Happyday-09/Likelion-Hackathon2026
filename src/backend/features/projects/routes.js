@@ -58,10 +58,6 @@ export function createProjectsRouter({
     res.status(201).json(service.joinProject(res.locals.project, requestBody(req)));
   });
 
-  router.post('/:projectId/evaluator-access', (req, res) => {
-    res.json(service.evaluatorAccess(res.locals.project, requestBody(req)));
-  });
-
   router.use('/:projectId', (req, res, next) => {
     const token = /^Bearer ([A-Za-z0-9_-]+)$/i.exec(req.get('Authorization') ?? '')?.[1];
     res.locals.access = accounts?.projectAccess(res.locals.project, token) ?? service.authorize(res.locals.project, token);
@@ -75,19 +71,6 @@ export function createProjectsRouter({
 
   router.post('/:projectId/invites', owner, (req, res) => {
     res.status(201).json(service.issueInvite(res.locals.project, requestBody(req)));
-  });
-
-  router.post('/:projectId/evaluator-codes', owner, (req, res) => {
-    res.status(201).json(service.issueEvaluatorCode(res.locals.project, requestBody(req)));
-  });
-
-  router.get('/:projectId/evaluator-codes', owner, (_req, res) => {
-    res.json({ codes: service.listEvaluatorCodes(res.locals.project) });
-  });
-
-  router.delete('/:projectId/evaluator-codes/:codeId', owner, (req, res) => {
-    service.revokeEvaluatorCode(res.locals.project, req.params.codeId);
-    res.sendStatus(204);
   });
 
   router.get('/:projectId/repository', (_req, res) => {
