@@ -2,8 +2,7 @@ import { useState } from "react";
 import { api } from "../api";
 import { Access, dateLabel, EndpointProps, External, Feedback, LoadState, RepoDetails, useAction, useResource } from "./shared";
 
-type Grant = { id: string; expiresAt: string };
-type NewGrant = { code: string; expiresAt: string; id?: string };
+type Invite = { code: string; expiresAt: string };
 
 export function RepositoryPanel({ base, token, access, onUpdate }: EndpointProps & { access: Access; onUpdate: () => void }) {
   const [repo, setRepo] = useState(access.project.repository?.fullName ?? "");
@@ -35,36 +34,19 @@ export function RepositoryPanel({ base, token, access, onUpdate }: EndpointProps
 }
 
 export function AccessPanel({ base, token, access }: EndpointProps & { access: Access }) {
-  const [invite, setInvite] = useState<NewGrant>();
-  const [issued, setIssued] = useState<NewGrant>();
-  const grants = useResource<{ codes: Grant[] }>(base + "/evaluator-codes", token);
+  const [invite, setInvite] = useState<Invite>();
   const inviteAction = useAction();
-  const codeAction = useAction();
   const copy = useAction();
-  const [revoking, setRevoking] = useState("");
-  function grantInfo(grant: NewGrant) {
-    return <div className="ws-inset"><label>발급한 코드<input readOnly value={grant.code} onFocus={(e) => e.target.select()} /></label>
-      <div className="ws-tools"><small>{dateLabel(grant.expiresAt)}까지</small><button className="btn btn-secondary" onClick={() => void copy.run(() => navigator.clipboard.writeText(grant.code), "코드를 복사했습니다.")}>코드 복사</button></div></div>;
-  }
   return <div className="ws-stack">
-    <section className="ws-panel"><h2>프로젝트 ID</h2><p className="ws-muted">참여할 사람에게 프로젝트 ID와 코드를 함께 전달하세요.</p>
-      <label>프로젝트 ID<input readOnly value={access.project.id} onFocus={(e) => e.target.select()} /></label>
+    <section className="ws-panel"><h2>프로젝트 코드 공유</h2><p className="ws-muted">기업 또는 교수에게 이 코드를 전달하면 공개한 프로젝트 리포트를 볼 수 있습니다.</p>
+      <label>프로젝트 코드 (UUID)<input readOnly value={access.project.id} onFocus={(e) => e.target.select()} /></label>
+      <button className="btn btn-secondary" onClick={() => void copy.run(() => navigator.clipboard.writeText(access.project.id), "프로젝트 코드를 복사했습니다.")}>프로젝트 코드 복사</button>
     </section>
-    <section className="ws-panel"><h2>팀원 초대</h2><p className="ws-muted">초대 코드는 24시간 동안 한 번 사용할 수 있습니다.</p>
-      <button className="btn btn-primary" disabled={inviteAction.busy} onClick={() => void inviteAction.run(async () => setInvite(await api<NewGrant>(base + "/invites", { method: "POST", token, body: {} })))}>초대 코드 발급</button>
-      {invite && grantInfo(invite)}<Feedback {...inviteAction} />
-    </section>
-    <section className="ws-panel"><h2>평가자 접근</h2><p className="ws-muted">평가 코드는 7일 동안 유효합니다. 코드를 회수하면 해당 코드로 접속한 평가자의 접근도 종료됩니다.</p>
-      <button className="btn btn-primary" disabled={codeAction.busy} onClick={() => void codeAction.run(async () => {
-        setIssued(await api<NewGrant>(base + "/evaluator-codes", { method: "POST", token, body: {} })); grants.refresh();
-      })}>평가 코드 발급</button>
-      {issued && grantInfo(issued)}
-      <h3>발급한 평가 코드</h3>
-      {!grants.data ? <LoadState {...grants} /> : !grants.data.codes.length ? <p className="ws-muted">발급한 코드가 없습니다.</p> : grants.data.codes.map((g) => <div className="ws-item ws-tools" key={g.id}><div><strong>코드 {g.id.slice(0, 8)}</strong><small className="ws-muted">{dateLabel(g.expiresAt)} 만료</small></div>
-        {revoking === g.id ? <div className="ws-pills"><button className="btn btn-secondary" disabled={codeAction.busy} onClick={() => setRevoking("")}>취소</button><button className="btn btn-primary" disabled={codeAction.busy} onClick={() => void codeAction.run(async () => {
-          await api(base + "/evaluator-codes/" + encodeURIComponent(g.id), { method: "DELETE", token }); if (issued?.id === g.id) setIssued(undefined); setRevoking(""); grants.refresh();
-        }, "평가 코드를 회수했습니다.")}>회수 확정</button></div> : <button className="btn btn-secondary" onClick={() => setRevoking(g.id)}>회수</button>}</div>)}
-      <Feedback {...codeAction} />
+    <section className="ws-panel"><h2>팀원 초대</h2><p className="ws-muted">팀원에게는 프로젝트 코드와 초대 코드를 함께 전달하세요. 초대 코드는 24시간 동안 한 번 사용할 수 있습니다.</p>
+      <button className="btn btn-primary" disabled={inviteAction.busy} onClick={() => void inviteAction.run(async () => setInvite(await api<Invite>(base + "/invites", { method: "POST", token, body: {} })))}>초대 코드 발급</button>
+      {invite && <div className="ws-inset"><label>발급한 초대 코드<input readOnly value={invite.code} onFocus={(e) => e.target.select()} /></label>
+        <div className="ws-tools"><small>{dateLabel(invite.expiresAt)}까지</small><button className="btn btn-secondary" onClick={() => void copy.run(() => navigator.clipboard.writeText(invite.code), "초대 코드를 복사했습니다.")}>초대 코드 복사</button></div></div>}
+      <Feedback {...inviteAction} />
     </section><Feedback {...copy} />
   </div>;
 }

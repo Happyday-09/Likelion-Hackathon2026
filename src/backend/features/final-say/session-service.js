@@ -30,7 +30,8 @@ export function createFinalSayService({ generate } = {}) {
     }
     try {
       return await generate(task, input);
-    } catch {
+    } catch (error) {
+      if (error instanceof RequestError) throw error;
       throw new RequestError(502, 'Final Say AI 응답을 가져오지 못했습니다. 잠시 후 다시 시도해 주세요.');
     }
   }

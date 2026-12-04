@@ -2,14 +2,12 @@ import { createContext, useContext, useId, useRef, useState, type ReactNode } fr
 import { api } from "../api";
 import { dateLabel, errorText, Feedback, LoadState, toolNames, useResource, type EndpointProps, type SessionSummary } from "./shared";
 
-type Mode = "coach" | "practice" | "interview";
+type Mode = "coach" | "practice";
 const modes = {
   coach: { title: "AI 활용 코칭", description: "이 세션에서 확정한 판단을 바탕으로 피드백을 받으세요." },
   practice: { title: "모의 면접", description: "이 세션의 판단 이유와 근거를 바탕으로 면접 질문에 답해 보세요." },
-  interview: { title: "AI 모의 면접", description: "팀이 평가용으로 공유한 판단을 바탕으로 면접 질문을 준비하세요." },
 };
 const memberModes: Mode[] = ["coach", "practice"];
-const evaluatorModes: Mode[] = ["interview"];
 
 type ChatMessage = { role: "assistant" | "user"; content: string };
 type Chat = { history: ChatMessage[]; draft: string; busy: boolean; error: string };
@@ -73,11 +71,10 @@ function Conversation({ path }: { path: string }) {
 }
 
 type Props = EndpointProps & {
-  context: "session" | "report" | "evaluation";
+  context: "session" | "report";
   children: ReactNode;
-  download: ReactNode;
 };
-export default function ConversationTools({ base, token, context, children, download }: Props) {
+export default function ConversationTools({ base, token, context, children }: Props) {
   const [mode, setMode] = useState<Mode | null>(null);
   const [selectedId, setSelectedId] = useState("");
   const panelId = useId();
@@ -91,11 +88,10 @@ export default function ConversationTools({ base, token, context, children, down
       {children}
       <div className="ws-report-actions">
         <div className="ws-conversation-buttons" role="group" aria-label="AI 대화">
-          {(context === "evaluation" ? evaluatorModes : memberModes).map((key) =>
+          {memberModes.map((key) =>
             <button key={key} type="button" className="btn btn-secondary" aria-controls={panelId} aria-expanded={mode === key} onClick={() => setMode(mode === key ? null : key)}>{modes[key].title}</button>
           )}
         </div>
-        {download}
       </div>
     </div>
     <div id={panelId} hidden={!mode}>

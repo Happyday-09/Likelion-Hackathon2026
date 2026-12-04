@@ -63,7 +63,7 @@ function Roster({ projects, view, favoriteMember }: { projects: Entry[] } & Memb
       <td><span className="badge">{roleNames[member.role]}</span></td><td>{member.githubLogin ? '@' + member.githubLogin : '미등록'}</td><td>{entry.project.name}</td>
       <td><button className="shell-text-btn" onClick={() => view(entry, member.id)} aria-label={member.displayName + ' 공개 리포트 보기'}>리포트 보기 →</button></td>
     </tr>)}</tbody></table></div>
-    {!matches.length && <p className="shell-inline-empty">{rows.length ? '검색 결과가 없습니다.' : '공개 코드를 등록하면 프로젝트의 팀원이 표시됩니다.'}</p>}
+    {!matches.length && <p className="shell-inline-empty">{rows.length ? '검색 결과가 없습니다.' : '프로젝트 코드를 등록하면 프로젝트의 팀원이 표시됩니다.'}</p>}
   </section>;
 }
 export function Portfolio({ account, library, route, navigate, openDialog, view, favorite, favoriteMember }: {
@@ -85,14 +85,24 @@ export function Portfolio({ account, library, route, navigate, openDialog, view,
   });
   const visibleFolders = folders.filter(f => manager || projects.some(e => e.folderId === f.id && e.category === category) || !projects.some(e => e.folderId === f.id));
   const showFolders = !favorites && !folder;
+  const groupedFavorites = manager && favorites;
+  const favoriteGroups = new Map<string | null, Entry[]>();
+  if (groupedFavorites) {
+    for (const entry of shown) {
+      const group = favoriteGroups.get(entry.folderId);
+      if (group) group.push(entry);
+      else favoriteGroups.set(entry.folderId, [entry]);
+    }
+  }
+  const projectCard = (entry: Entry) => <EntryCard key={entry.project.id} entry={entry} favorite={favorite} openDialog={openDialog} view={view} />;
   if (route.page === 'folder' && !folder) return <><p className="shell-empty">{manager ? '그룹을' : '폴더를'} 찾을 수 없습니다.</p><Button onClick={() => navigate('home')}>목록으로</Button></>;
   const actions = <>{folder && <><Button variant="ghost" onClick={() => openDialog({ kind: 'rename', folder })}>이름 수정</Button>
     <Button variant="ghost" onClick={() => openDialog({ kind: 'delete', folder })}>{collection} 삭제</Button></>}
     {!folder && <Button variant="secondary" onClick={() => openDialog({ kind: 'new-folder' })}><Icon name="folder" size={17} />{collection} 추가</Button>}
     {!manager && <Button variant="secondary" onClick={() => openDialog({ kind: 'join', folderId: folder?.id })}>초대로 참여</Button>}
-    <Button onClick={() => openDialog({ kind: manager ? 'register' : 'create', folderId: folder?.id, category: manager ? 'team' : category })}><Icon name="plus" size={17} />{manager ? '공개 코드 등록' : '프로젝트 추가'}</Button></>;
+    <Button onClick={() => openDialog({ kind: manager ? 'register' : 'create', folderId: folder?.id, category: manager ? 'team' : category })}><Icon name="plus" size={17} />{manager ? '프로젝트 코드 등록' : '프로젝트 추가'}</Button></>;
   const title = folder?.name ?? (favorites ? '즐겨찾기' : manager ? '그룹' : atHome ? account.name + '님의 포트폴리오' : categoryNames[category] + ' 프로젝트');
-  const description = favorites ? '저장한 프로젝트와 리포트를 확인하세요.' : manager ? '공개 코드를 받은 프로젝트와 팀원을 그룹별로 살펴보세요.' : atHome ? '꾸준히 기록한 프로젝트가 나만의 경쟁력이 됩니다.' : '프로젝트와 폴더를 한곳에서 관리하세요.';
+  const description = favorites ? '저장한 프로젝트와 리포트를 확인하세요.' : manager ? '프로젝트 코드를 받은 프로젝트와 팀원을 그룹별로 살펴보세요.' : atHome ? '꾸준히 기록한 프로젝트가 나만의 경쟁력이 됩니다.' : '프로젝트와 폴더를 한곳에서 관리하세요.';
   return <>
     {folder && <button className="back-link" onClick={() => navigate('home')}><Icon name="back" />{manager ? '그룹 목록' : '포트폴리오'}</button>}
     <PageTitle eyebrow={favorites ? 'FAVORITES' : manager ? 'GROUP MANAGEMENT' : 'MY PORTFOLIO'} title={title} description={description} actions={favorites ? undefined : actions} />
@@ -102,13 +112,16 @@ export function Portfolio({ account, library, route, navigate, openDialog, view,
     {showFolders && manager && <><div className="section-heading"><h2>내 그룹</h2><span>{folders.length}개</span></div><div className="group-grid">
       {visibleFolders.map(f => <CollectionCard key={f.id} folder={f} count={projects.filter(e => e.folderId === f.id).length} manager navigate={navigate} />)}
     </div>{!folders.length && <p className="shell-empty">새 그룹을 만들어 평가할 프로젝트를 모아 보세요.</p>}</>}
-    {manager && favorites && <FavoriteMembers projects={projects} view={view} favoriteMember={favoriteMember} />}
-    <div className="section-heading"><h2>{favorites ? '저장한 프로젝트' : folder ? '프로젝트' : manager ? '미분류 프로젝트' : categoryNames[category] + ' 프로젝트'}</h2>
+    <div className="section-heading"><h2>{groupedFavorites ? '그룹별 즐겨찾는 프로젝트' : favorites ? '저장한 프로젝트' : folder ? '프로젝트' : manager ? '미분류 프로젝트' : categoryNames[category] + ' 프로젝트'}</h2>
       <span>{shown.length + (showFolders && !manager ? visibleFolders.length : 0)}개 항목</span></div>
-    <div className="card-grid">
+    {groupedFavorites ? Array.from(favoriteGroups, ([id, entries]) => <section key={id ?? 'unassigned'} className="shell-favorite-group">
+      <h3>{folders.find(f => f.id === id)?.name ?? '미분류'}</h3>
+      <div className="card-grid">{entries.map(projectCard)}</div>
+    </section>) : <div className="card-grid">
       {showFolders && !manager && visibleFolders.map(f => <CollectionCard key={f.id} folder={f} count={projects.filter(e => e.folderId === f.id).length} manager={false} navigate={navigate} />)}
-      {shown.map(entry => <EntryCard key={entry.project.id} entry={entry} favorite={favorite} openDialog={openDialog} view={view} />)}
-    </div>{!shown.length && !(showFolders && !manager && visibleFolders.length) && <p className="shell-empty">{favorites ? '프로젝트 카드의 별을 눌러 즐겨찾기에 저장하세요.' : folder ? '프로젝트 카드의 폴더 아이콘을 눌러 이곳으로 이동할 수 있습니다.' : manager ? '미분류 프로젝트가 없습니다.' : '아직 프로젝트가 없습니다. 새 프로젝트를 추가하거나 팀 초대로 참여하세요.'}</p>}
+      {shown.map(projectCard)}
+    </div>}{!shown.length && !(showFolders && !manager && visibleFolders.length) && <p className="shell-empty">{favorites ? '프로젝트 카드의 별을 눌러 즐겨찾기에 저장하세요.' : folder ? '프로젝트 카드의 폴더 아이콘을 눌러 이곳으로 이동할 수 있습니다.' : manager ? '미분류 프로젝트가 없습니다.' : '아직 프로젝트가 없습니다. 새 프로젝트를 추가하거나 팀 초대로 참여하세요.'}</p>}
+    {groupedFavorites && <FavoriteMembers projects={projects} view={view} favoriteMember={favoriteMember} />}
     {manager && !favorites && (folder || shown.length > 0) && <div className="shell-roster-block"><Roster projects={shown} view={view} favoriteMember={favoriteMember} /></div>}
   </>;
 }

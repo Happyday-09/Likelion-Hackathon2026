@@ -12,7 +12,7 @@ Final Say의 Node.js + Express API입니다. 대학 캡스톤·부트캠프 팀�
 | `features/projects/` | 팀 프로젝트·초대·평가 권한, GitHub 활동 연결, 팀 타임라인·지표 |
 | `features/accounts/` | 팀원·평가자 계정, 로그인, 프로젝트 목록과 폴더 |
 | `features/github/` | 저장소 조회와 활동 통계 |
-| `integrations/` | Timely 또는 OpenAI의 Responses API 연결 |
+| `integrations/` | Timely Claude Messages API와 Timely·OpenAI Responses API 연결 |
 | `middleware/` | CORS 및 HTTP 오류 응답 |
 | `shared/` | 기능 간에 공유하는 오류 타입 |
 
@@ -38,24 +38,32 @@ FRONTEND_ORIGIN=http://localhost:5173 npm --prefix src/backend start
 | `PORT` | API 포트. 기본값 `8787` |
 | `FRONTEND_ORIGIN` | 별도 프론트 개발 서버에 허용할 origin 한 개 |
 | `GITHUB_TOKEN` | GitHub REST API 인증에 사용하는 서버 측 Personal Access Token. 미설정 시 공개 저장소 조회 |
+| `ANTHROPIC_API_KEY` | Timely 발급 키. 설정하면 Claude를 우선 사용 |
+| `CLAUDE_MODEL` | Timely Claude 모델 ID. 기본값 `claude-haiku-5-5` |
+| `CLAUDE_EFFORT` | Claude 응답의 노력 수준. 기본값 `low` |
+| `CHAT_DAILY_TOKEN_BUDGET` | 서버 전체의 Claude 일일 입출력 토큰 예산. 기본값 `450000` |
 | `OPENAI_API_KEY` | AI 판단 초안과 Agent 코칭에 사용하는 서버 측 키 |
 | `OPENAI_MODEL` | Structured Outputs를 지원하는 모델 ID |
 | `TIMELYGPT_API_KEY` | Timely AI 발급 키. 설정 시 Timely Direct API 사용 |
 | `TIMELYGPT_MODEL` | Timely의 OpenAI 모델 ID. 기본값 `gpt-4.1-mini` |
 
-모델 설정 없이도 팀 구성, 로그 등록, 수동 판단 저장, 리포트와 공개 GitHub 조회를 사용할 수 있습니다. 계정, 프로젝트, 세션, 초대·평가 코드와 접근 토큰은 서버 메모리에 저장되며 재시작 시 초기화됩니다.
+Claude 예산은 한국 시간 자정에 갱신됩니다. 단일 백엔드 프로세스가 요청 전 예상 입력 상한과 최대 출력 토큰을 예약하고, 응답의 사용량으로 정산합니다. 필요한 예산이 부족하면 HTTP 429를 반환합니다. 타임아웃 등으로 사용량을 확인할 수 없으면 예약량을 유지합니다. 원장 `.usage/claude-tokens.json`은 재시작 후에도 유지되며 날짜와 토큰 합계만 저장합니다.
+
+모델 설정 없이도 팀 구성, 로그 등록, 수동 판단 저장, 리포트와 공개 GitHub 조회를 사용할 수 있습니다. 계정, 프로젝트, 세션, 팀원 초대 코드와 접근 토큰은 서버 메모리에 저장되며 재시작 시 초기화됩니다.
 
 ## 계정과 프로젝트 목록
 
 `POST /api/accounts/signup`에 `{name,email,password,role}`을 전달합니다. 팀원은 `student`, 평가자는 `manager`입니다. 가입 또는 로그인(`POST /api/accounts/login`)이 반환한 `token`은 이후 요청의 Bearer 토큰입니다. 프로필은 `GET/PATCH /api/accounts/me`, 로그아웃은 `POST /api/accounts/logout`을 사용합니다.
 
-프로젝트 생성·참여 또는 평가 코드 교환 후 `PUT /api/accounts/projects/:projectId`에 `{projectToken,category,folderId?}`를 보내면 계정에 프로젝트가 등록됩니다. 등록한 프로젝트는 계정 토큰으로 접근합니다. `GET /api/accounts/workspace`는 내 프로젝트와 폴더를 반환합니다. `PATCH /api/accounts/projects/:projectId`는 분류·폴더·즐겨찾기를 수정합니다. 폴더·평가자 그룹은 `POST /api/accounts/folders`와 `PATCH/DELETE /api/accounts/folders/:id`로 관리합니다.
+프로젝트 코드에는 생성 시 반환된 `project.id`(UUID)를 사용합니다. 로그인한 기업·교수 계정은 `PUT /api/accounts/projects/:projectId`에 빈 객체 `{}`를 보내 프로젝트를 등록합니다. 팀원 계정은 생성 또는 초대 수락 시 받은 토큰을 `{projectToken}`으로 전달합니다. 두 계정 모두 `category`, `folderId`, `favorite`를 함께 보낼 수 있습니다. 등록 응답은 HTTP 200과 `{entry}`이며, 기업·교수의 `entry.role`은 `evaluator`, `memberId`는 `null`입니다.
+
+등록한 프로젝트는 계정 토큰으로 접근합니다. `GET /api/accounts/workspace`는 내 프로젝트와 폴더를 반환합니다. `PATCH /api/accounts/projects/:projectId`는 분류·폴더·즐겨찾기를 수정합니다. 폴더·평가자 그룹은 `POST /api/accounts/folders`와 `PATCH/DELETE /api/accounts/folders/:id`로 관리합니다.
 
 평가자는 `PUT /api/accounts/projects/:projectId/members/:memberId/favorite`에 `{favorite:true}` 또는 `{favorite:false}`를 보내 팀원을 즐겨찾기할 수 있습니다. `PATCH /api/accounts/me`의 `avatar`는 PNG·JPEG·WebP 형식의 128KiB 이하 이미지 데이터 URL 또는 `null`입니다.
 
 ## 팀 프로젝트 API
 
-프로젝트 생성·초대 수락·평가 코드 교환 응답의 `token`을 이후 요청의 `Authorization: Bearer <token>`로 전달합니다. 팀장(`owner`)과 팀원(`member`)은 본인 세션을 관리합니다. 평가자(`evaluator`)는 팀원이 발행한 항목을 읽고 평가용 질문을 요청할 수 있습니다. 팀장만 멤버 초대, 저장소 연결, 평가 코드 발급·회수를 할 수 있습니다.
+프로젝트를 등록한 계정의 로그인 토큰 또는 프로젝트 생성·초대 수락 응답의 `token`을 이후 요청의 `Authorization: Bearer <token>`로 전달합니다. 팀장(`owner`)과 팀원(`member`)은 본인 세션을 관리합니다. 평가자(`evaluator`)는 팀원이 발행한 항목을 읽고 평가용 질문을 요청할 수 있습니다. 팀장만 멤버를 초대하고 저장소를 연결할 수 있습니다.
 
 아래 경로는 `/api/projects` 기준입니다. `:id`는 프로젝트 ID입니다.
 
@@ -65,10 +73,6 @@ FRONTEND_ORIGIN=http://localhost:5173 npm --prefix src/backend start
 | `GET /:id` | 역할, 프로젝트와 팀원 정보 조회 |
 | `POST /:id/invites` | `{ expiresInSeconds? }`로 일회용 초대 코드 발급 |
 | `POST /:id/join` | `{ code, displayName, githubLogin? }`로 팀원 가입 및 접근 토큰 발급 |
-| `POST /:id/evaluator-codes` | `{ expiresInSeconds? }`로 평가자용 코드 발급 |
-| `GET /:id/evaluator-codes` | 팀장이 발급한 유효한 평가 코드 ID 및 만료 시각 조회 |
-| `POST /:id/evaluator-access` | `{ code }`로 평가자 접근 토큰 발급 |
-| `DELETE /:id/evaluator-codes/:codeId` | 평가 코드와 해당 코드로 발급한 접근 권한 회수 |
 | `PUT /:id/repository` | `{ repo, repositoryToken? }`로 GitHub 저장소 연결 또는 새로고침 |
 | `GET /:id/repository` | 저장소 상세, README, 활동 반환. 평가자는 공개 저장소만 열람 |
 | `POST /:id/sessions` | `{ tool, entries: [{ prompt, answer }] }`로 본인 세션 등록 |

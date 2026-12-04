@@ -1,4 +1,4 @@
-import { createHash, createHmac, randomBytes, randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { normalizeAgentHistory } from '../../shared/agent-history.js';
 import { RequestError } from '../../shared/request-error.js';
 import { buildReport } from '../final-say/report.js';
@@ -8,7 +8,6 @@ import { calculateCodeChange, calculatePromptImprovement } from './metrics.js';
 
 const day = 24 * 60 * 60;
 const defaultInviteDuration = day;
-const defaultEvaluatorDuration = 7 * day;
 const credentialPattern = /^[A-Za-z0-9_-]{43}$/;
 
 export function newCredential() {
@@ -103,11 +102,6 @@ function hidePrivateRepositoryLinks(publication, privateRepos) {
 export function createProjectService({ generate, loadRepo, githubToken } = {}) {
   const projects = new Map();
   const finalSay = createFinalSayService({ generate });
-  const evaluatorSecret = randomBytes(32);
-
-  function evaluatorToken(code) {
-    return createHmac('sha256', evaluatorSecret).update(code).digest('base64url');
-  }
 
   function getProject(projectId) {
     const project = projects.get(projectId);
@@ -131,8 +125,6 @@ export function createProjectService({ generate, loadRepo, githubToken } = {}) {
       members: new Map(),
       memberTokens: new Map(),
       invites: new Map(),
-      evaluatorCodes: new Map(),
-      evaluatorTokens: new Map(),
       sessions: new Map(),
       repository: null,
       repositoryDetails: null,
@@ -149,8 +141,6 @@ export function createProjectService({ generate, loadRepo, githubToken } = {}) {
   function authorizeKey(project, key) {
     const member = project.members.get(project.memberTokens.get(key));
     if (member) return { role: member.role, member };
-    const grant = project.evaluatorCodes.get(project.evaluatorTokens.get(key));
-    if (isActive(grant)) return { role: 'evaluator' };
     throw new RequestError(401, '팀 프로젝트 접근 권한을 확인해 주세요.');
   }
 
@@ -173,39 +163,6 @@ export function createProjectService({ generate, loadRepo, githubToken } = {}) {
     }
     project.invites.delete(key);
     return registerMember(project, member);
-  }
-
-  function issueEvaluatorCode(project, { expiresInSeconds }) {
-    const expiresAt = expiry(expiresInSeconds, defaultEvaluatorDuration, 30 * day);
-    const code = newCredential();
-    const id = randomUUID();
-    const key = credentialKey(code);
-    const tokenKey = credentialKey(evaluatorToken(code));
-    project.evaluatorCodes.set(key, { id, expiresAt, tokenKey });
-    project.evaluatorTokens.set(tokenKey, key);
-    return { id, code, expiresAt };
-  }
-
-  function revokeEvaluatorCode(project, codeId) {
-    const entry = Array.from(project.evaluatorCodes).find(([, { id }]) => id === codeId);
-    if (!entry) throw new RequestError(404, '평가 코드를 찾을 수 없습니다.');
-    const [key, { tokenKey }] = entry;
-    project.evaluatorCodes.delete(key);
-    project.evaluatorTokens.delete(tokenKey);
-  }
-
-  function listEvaluatorCodes(project) {
-    return Array.from(project.evaluatorCodes.values())
-      .filter(isActive)
-      .map(({ id, expiresAt }) => ({ id, expiresAt }));
-  }
-
-  function evaluatorAccess(project, { code }) {
-    const grant = project.evaluatorCodes.get(credentialKey(code));
-    if (!isActive(grant)) throw new RequestError(401, '평가 코드가 유효하지 않거나 만료되었습니다.');
-    return {
-      project: projectView(project, 'evaluator'), role: 'evaluator', token: evaluatorToken(code), expiresAt: grant.expiresAt,
-    };
   }
 
   async function attachRepository(project, { repo, repositoryToken }) {
@@ -353,7 +310,8 @@ export function createProjectService({ generate, loadRepo, githubToken } = {}) {
     let reply;
     try {
       reply = await generate(task, structuredClone({ message, report, cases, ...(history && { history }) }));
-    } catch {
+    } catch (error) {
+      if (error instanceof RequestError) throw error;
       throw new RequestError(502, 'Final Say AI 응답을 가져오지 못했습니다. 잠시 후 다시 시도해 주세요.');
     }
     if (typeof reply !== 'string' || !reply.trim()) {
@@ -363,8 +321,8 @@ export function createProjectService({ generate, loadRepo, githubToken } = {}) {
   }
 
   return {
-    createProject, getProject, authorize, authorizeKey, projectView, issueInvite, joinProject, issueEvaluatorCode,
-    revokeEvaluatorCode, listEvaluatorCodes, evaluatorAccess, attachRepository, createSession, getOwnSession,
+    createProject, getProject, authorize, authorizeKey, projectView, issueInvite, joinProject,
+    attachRepository, createSession, getOwnSession,
     listOwnSessions, ownSessionView, ownAnalyticsSessions, deleteSession, updateEvidence, publishSession, unpublishSession,
     publishedData, interview,
     analyzeSession: finalSay.analyzeSession,
