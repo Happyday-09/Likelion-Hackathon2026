@@ -20,3 +20,7 @@ Node.js 22.12 이상인 호스트에서 저장소 루트를 작업 디렉터리�
 계정과 프로젝트는 단일 프로세스의 메모리에 저장되어 재시작하면 초기화됩니다. 시연용 데이터를 채우려면 실행 중인 서버와 같은 `PORT`로 `npm --prefix src/backend run seed:demo`를 실행합니다.
 
 Render Blueprint(`render.yaml`)는 싱가포르의 무료 웹 서비스 한 개를 생성합니다. `SEED_DEMO=true` 설정으로 시작할 때마다 시연 계정과 예시 프로젝트를 준비합니다. 새 프로젝트가 생성될 때마다 프로젝트 코드도 새로 부여됩니다.
+팀원	lead@demo.example
+팀원	member@demo.example
+평가자	review@demo.example
+ DevfolioDemo26!
