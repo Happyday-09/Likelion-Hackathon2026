@@ -1,0 +1,32 @@
+.shell-fields { display: grid; gap: 17px; }
+.shell-dialog { box-sizing: border-box; border: 0; margin: auto; padding: 0; max-width: calc(100vw - 32px); max-height: calc(100dvh - 32px); color: var(--neutral); }
+.shell-dialog::backdrop { background: rgba(73, 72, 72, .42); backdrop-filter: blur(2px); }
+.shell-dialog select { border: 1px solid var(--line); border-radius: 9px; padding: 12px 13px; width: 100%; background: var(--surface); font: inherit; color: inherit; }
+.shell-alert { color: #932c24; overflow-wrap: anywhere; margin: 0; font-size: 14px; }
+.shell-empty, .shell-recover { border: 1px dashed var(--accent); border-radius: var(--radius); background: rgba(255,255,255,.53); padding: 24px; }
+.shell-recover { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; margin-bottom: 24px; }
+.shell-empty p, .shell-inline-empty { margin: 0; }
+.shell-empty .btn { margin-top: 12px; }
+.shell-folder { text-align: left; overflow-wrap: anywhere; }
+.group-card.shell-folder > span { position: absolute; bottom: 22px; right: 24px; }
+.shell-project-card { padding-bottom: 54px; }
+.shell-project-card h3 { overflow-wrap: anywhere; }
+.shell-project-card .card-link { background: none; border: 0; padding: 5px 0; text-align: left; }
+.shell-settings-actions { grid-column: 1 / -1; display: flex; gap: 14px; justify-content: flex-end; align-items: center; flex-wrap: wrap; }
+.shell-roster-block { margin-top: 36px; }
+.shell-roster { width: 100%; min-width: 610px; border-collapse: collapse; text-align: left; font-size: 14px; }
+.shell-roster th, .shell-roster td { padding: 13px 16px; border-bottom: 1px solid var(--line); }
+.shell-roster th { background: var(--soft-accent); font-size: 13px; }
+.shell-roster button, .shell-text-btn { border: 0; background: transparent; font: inherit; text-align: left; }
+.shell-text-btn { text-decoration: underline; text-underline-offset: 3px; }
+.shell-inline-empty { padding: 20px; }
+.page-actions { flex-wrap: wrap; }
+@media (max-width: 720px) {
+  .page-actions .btn { flex: 1 1 auto; }
+  .table-toolbar { flex-wrap: wrap; }
+  .profile-summary > div { min-width: 0; overflow-wrap: anywhere; }
+}
+.shell-avatar-photo { width: 100%; height: 100%; border-radius: inherit; object-fit: cover; }
+.shell-photo-controls { display: grid; gap: 8px; }
+.shell-photo-controls > div { display: flex; gap: 8px; flex-wrap: wrap; }
+.student-card > p { margin: 12px 0; }

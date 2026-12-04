@@ -1,9 +1,10 @@
 import { randomUUID } from 'node:crypto';
+import { normalizeAgentHistory } from '../../shared/agent-history.js';
 import { RequestError } from '../../shared/request-error.js';
 import { buildReport } from './report.js';
 
 const decisions = ['수정', '사용', '삭제'];
-const supportedTools = ['claude-code', 'codex'];
+const supportedTools = ['claude-code', 'codex', 'chatgpt'];
 const categories = ['코드 생성', '디버깅', '아키텍처 설계', '기타'];
 const maxEntries = 30;
 const maxEntryLength = 12_000;
@@ -36,7 +37,7 @@ export function createFinalSayService({ generate } = {}) {
 
   function createSession({ tool, entries }) {
     if (!supportedTools.includes(tool)) {
-      throw new RequestError(400, '도구는 claude-code 또는 codex를 선택해 주세요.');
+      throw new RequestError(400, '도구는 claude-code, codex, chatgpt 중 하나를 선택해 주세요.');
     }
     if (!Array.isArray(entries) || entries.length === 0 || entries.length > maxEntries) {
       throw new RequestError(400, '질문과 답변을 담은 기록을 1~30건 입력해 주세요.');
@@ -98,7 +99,7 @@ export function createFinalSayService({ generate } = {}) {
     return entry;
   }
 
-  async function coachSession({ entries }, { message }) {
+  async function coachSession({ entries }, { message, history }) {
     if (!isText(message, maxMessageLength)) {
       throw new RequestError(400, '코칭 메시지를 4,000자 이내로 입력해 주세요.');
     }
@@ -106,6 +107,7 @@ export function createFinalSayService({ generate } = {}) {
     const cases = entries.filter(({ review }) => review).map(({ prompt, review }) => ({ prompt, review }));
     const reply = await requestGeneration('coach', {
       message: message.trim(),
+      ...(history !== undefined && { history: normalizeAgentHistory(history) }),
       report: buildReport(entries),
       cases: structuredClone(cases),
     });
@@ -113,5 +115,7 @@ export function createFinalSayService({ generate } = {}) {
     return reply;
   }
 
-  return { getSession, createSession, analyzeSession, reviewAnswer, coachSession };
+  const deleteSession = (sessionId) => sessions.delete(sessionId);
+
+  return { getSession, createSession, deleteSession, analyzeSession, reviewAnswer, coachSession };
 }
