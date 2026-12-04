@@ -3,16 +3,11 @@ import { fileURLToPath } from 'node:url';
 import { createServer } from 'vite';
 import { isDevfolioApi } from '../../backend/scripts/is-devfolio-api.mjs';
 import { projectWebStatus } from './project-web.mjs';
-
-function portNumber(name, fallback) {
-  const port = Number(process.env[name] ?? fallback);
-  if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error(`${name}에는 1~65535 포트를 입력해 주세요.`);
-  return port;
-}
+import { apiPort as configuredApiPort, frontendPort } from './local-ports.mjs';
 
 const host = '127.0.0.1';
-const apiPort = portNumber('PORT', 8787);
-const webPort = portNumber('FRONTEND_PORT', 5175);
+const apiPort = configuredApiPort();
+const webPort = frontendPort();
 if (webPort === apiPort) throw new Error('웹 포트와 API 포트는 서로 달라야 합니다.');
 const webUrl = `http://${host}:${webPort}`;
 const apiUrl = `http://${host}:${apiPort}`;
