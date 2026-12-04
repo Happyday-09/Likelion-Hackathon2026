@@ -1,0 +1,14 @@
+{
+  "name": "devfolio-local",
+  "version": "1.0.0",
+  "private": true,
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "postinstall": "npm --prefix src/backend install && npm --prefix src/frontend install --include=dev",
+    "start": "node src/frontend/scripts/start-local.mjs",
+    "build": "npm --prefix src/frontend run build",
+    "serve": "node --env-file-if-exists=src/backend/.env src/backend/index.js --serve"
+  }
+}

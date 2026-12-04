@@ -1,0 +1,32 @@
+.activity-calendar { --cell: 14px; --cell-gap: 3px; --month-height: 20px; margin-top: 20px; }
+.activity-year, .activity-year label, .activity-legend, .activity-legend span { display: flex; align-items: center; }
+.activity-year { justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; font-size: 14px; }
+.activity-year label { gap: 8px; }
+.activity-year select { padding: 6px 10px; }
+.activity-chart { display: flex; gap: 7px; font-size: 11px; color: var(--neutral); }
+.activity-weekdays, .activity-weeks { display: grid; grid-template-rows: var(--month-height) repeat(7, var(--cell)); gap: var(--cell-gap); }
+.activity-weekdays { flex: none; align-items: center; padding: 4px 0; }
+.activity-weekdays::before { content: ""; }
+.activity-scroll { min-width: 0; overflow-x: auto; }
+.activity-weeks { position: relative; width: max-content; grid-auto-columns: var(--cell); padding: 4px; }
+.activity-month { white-space: nowrap; align-self: end; }
+.activity-cell, .activity-legend i { border-radius: 3px; border: 1px solid rgb(73 72 72 / 12%); }
+.activity-cell { padding: 0; }
+.activity-cell[aria-pressed="true"] { outline: 2px solid var(--neutral); outline-offset: 1px; }
+.activity-calendar [data-volume="0"] { background: #eeece9; }
+.activity-calendar [data-volume="1"] { background: #ffdc9d; }
+.activity-calendar [data-volume="2"] { background: #ffb341; }
+.activity-calendar [data-volume="3"] { background: #d97b0e; }
+.activity-calendar [data-volume="4"] { background: #94500a; }
+.activity-legend { justify-content: flex-end; flex-wrap: wrap; gap: 5px 10px; margin-top: 9px; font-size: 11px; }
+.activity-legend span { gap: 4px; white-space: nowrap; }
+.activity-legend i { width: 12px; height: 12px; }
+.activity-details { margin-top: 15px; border-top: 1px solid var(--line); }
+.activity-details .ws-timeline { margin-top: 0; }
+@media (max-width: 720px) {
+  .activity-calendar { --cell: 21px; }
+}
+@media (forced-colors: active) {
+  .activity-calendar [data-volume] { forced-color-adjust: none; }
+  .activity-cell[aria-pressed="true"], .activity-cell:focus-visible { outline-color: Highlight; }
+}
