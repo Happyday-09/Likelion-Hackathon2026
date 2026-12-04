@@ -7,8 +7,9 @@
     "node": ">=22"
   },
   "scripts": {
-    "dev": "node --watch index.js",
-    "start": "node index.js"
+    "dev": "node scripts/dev.js",
+    "start": "node --env-file-if-exists=.env index.js",
+    "seed:demo": "node scripts/demo-seed.js"
   },
   "dependencies": {
     "docx": "9.16.2",

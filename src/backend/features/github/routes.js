@@ -1,9 +1,14 @@
 import { Router } from 'express';
-import { loadRepository } from './github-client.js';
+import { loadRepository, repositoryCredential } from './github-client.js';
 import { analyze } from './stats.js';
 
-export const githubRouter = Router();
+export function createGithubRouter({ token } = {}) {
+  const router = Router();
 
-githubRouter.get('/', async (req, res) => {
-  res.json(analyze(await loadRepository(req.query.repo)));
-});
+  router.get('/', async (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    res.json(analyze(await loadRepository(req.query.repo, { token: repositoryCredential(token) })));
+  });
+
+  return router;
+}

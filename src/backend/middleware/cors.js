@@ -1,4 +1,4 @@
-const corsMethods = ['GET', 'HEAD', 'POST', 'PATCH'];
+const corsMethods = ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE'];
 
 export function createCorsMiddleware(frontendOrigin) {
   const url = URL.canParse(frontendOrigin) ? new URL(frontendOrigin) : null;
@@ -14,7 +14,7 @@ export function createCorsMiddleware(frontendOrigin) {
     res.set('Access-Control-Allow-Origin', allowedOrigin);
     if (req.method === 'OPTIONS' && corsMethods.includes(req.get('Access-Control-Request-Method'))) {
       res.set('Access-Control-Allow-Methods', corsMethods.join(', '));
-      res.set('Access-Control-Allow-Headers', 'Content-Type');
+      res.set('Access-Control-Allow-Headers', 'Content-Type, Authorization');
       return res.sendStatus(204);
     }
     return next();
