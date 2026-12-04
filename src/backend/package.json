@@ -1,0 +1,17 @@
+{
+  "name": "final-say-api",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "node --watch index.js",
+    "start": "node index.js"
+  },
+  "dependencies": {
+    "docx": "9.16.2",
+    "express": "5.3.0"
+  }
+}
